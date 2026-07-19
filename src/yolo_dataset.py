@@ -161,6 +161,14 @@ class YoloDataset:
 
         self.img_cache_dir = img_cache_dir
         os.makedirs(img_cache_dir, exist_ok=True)
+
+        self.detector = YOLODetector(yolo_model_path, device=device)
+        self.cache_path = cache_path
+        self._detection_cache: Dict[str, Dict[str, List[dict]]] = {}
+
+        if cache_path and os.path.exists(cache_path):
+            self._load_cache(cache_path)
+
     # ── JSON helpers ────────────────────────────────────────────
 
     @staticmethod
