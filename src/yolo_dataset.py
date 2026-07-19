@@ -10,6 +10,7 @@ inference on repeated invocations.
 
 import json
 import os
+import time
 import urllib.request
 from collections import Counter
 from pathlib import Path
@@ -25,6 +26,53 @@ from src.features import (
     IMAGE_H,
 )
 from src.yolo_detector import YOLODetector
+
+try:
+    from tqdm import tqdm as _tqdm
+except ImportError:
+
+    class _FallbackTqdm:
+        def __init__(self, iterable=None, **kwargs):
+            self.iterable = iterable
+            self.total = kwargs.pop("total", None) or (
+                len(iterable) if hasattr(iterable, "__len__") else None
+            )
+            self.desc = kwargs.get("desc", "")
+            self.n = 0
+            self._start = time.time()
+            self._last_report = 0.0
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+        def __iter__(self):
+            for i, item in enumerate(self.iterable):
+                self.n = i + 1
+                now = time.time()
+                if now - self._last_report > 5.0:
+                    pct = ""
+                    if self.total:
+                        pct = f" ({100 * self.n // self.total}%)"
+                    elapsed = now - self._start
+                    print(f"  [{self.desc}] {self.n}/{self.total}{pct}  "
+                          f"elapsed: {elapsed:.0f}s")
+                    self._last_report = now
+                yield item
+            self.close()
+
+        def update(self, n=1):
+            self.n += n
+
+        def close(self):
+            if self.total and self.n >= self.total:
+                elapsed = time.time() - self._start
+                print(f"  [{self.desc}] Done. {self.n} items in {elapsed:.0f}s")
+
+    _tqdm = _FallbackTqdm
+
 
 HF_IMG_BASE = "https://huggingface.co/datasets/Prithvi180900/SynTraC/resolve/main"
 
@@ -43,6 +91,25 @@ DIRECTION_TO_PHASE = {
     "west": 2,
     "east": 3,
 }
+
+
+class _DownloadProgress:
+    """Report download progress via tqdm."""
+
+    def __init__(self, desc: str):
+        self.pbar = None
+        self.desc = desc
+
+    def __call__(self, block_count: int, block_size: int, total_size: int):
+        if self.pbar is None:
+            self.pbar = _tqdm(
+                total=total_size, unit="B", unit_scale=True, desc=self.desc,
+            )
+        self.pbar.update(block_size)
+
+    def close(self):
+        if self.pbar is not None:
+            self.pbar.close()
 
 
 class YoloDataset:
@@ -99,7 +166,9 @@ class YoloDataset:
             "resolve/main/Intersection_camera.json"
         )
         print(f"Downloading SynTraC JSON (~127 MB) from HuggingFace ...")
-        urllib.request.urlretrieve(url, path)
+        prog = _DownloadProgress("  JSON")
+        urllib.request.urlretrieve(url, path, reporthook=prog)
+        prog.close()
         print(f"  Saved to {path}")
 
     @staticmethod
@@ -273,8 +342,18 @@ class YoloDataset:
         (X_train, X_test, y_train, y_test) or
         (X_train, X_test, y_train, y_test, train_ts, test_ts)
         """
+        num_cached = sum(
+            1 for ts in self._timesteps_green if ts in self._detection_cache
+        )
+        total = len(self._timesteps_green)
+        if num_cached < total:
+            print(f"  YOLO inference needed for {total - num_cached}/{total} timesteps "
+                  f"(cached: {num_cached})")
+        else:
+            print(f"  All {total} timesteps already cached — skipping YOLO inference")
+
         X, y = [], []
-        for ts in self._timesteps_green:
+        for ts in _tqdm(self._timesteps_green, desc="YOLO inference"):
             X.append(self.compute_feature_vector(ts))
             y.append(self.compute_optimal_phase(ts))
 
@@ -313,7 +392,7 @@ class YoloDataset:
         q_lens = []
         yolo_counts = []
 
-        for ts in self._timesteps_green:
+        for ts in _tqdm(self._timesteps_green, desc="Summary stats"):
             phase_dist[self.get_phase(ts)] += 1
             entry = self.raw[ts]
             vc = sum(
