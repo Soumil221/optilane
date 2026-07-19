@@ -137,6 +137,8 @@ class YoloDataset:
         yolo_model_path: str = "yolov8n.pt",
         cache_path: Optional[str] = "yolo_detection_results.json",
         device: Optional[str] = None,
+        max_samples: Optional[int] = None,
+        sample_seed: int = 42,
     ):
         if not os.path.exists(json_path):
             self._download_json(json_path)
@@ -147,16 +149,18 @@ class YoloDataset:
             t for t in self.timesteps if self._has_exactly_one_green(t)
         ]
 
+        if max_samples is not None and max_samples < len(self._timesteps_green):
+            rng = np.random.RandomState(sample_seed)
+            chosen = rng.choice(
+                len(self._timesteps_green), size=max_samples, replace=False
+            )
+            chosen.sort()
+            self._timesteps_green = [self._timesteps_green[i] for i in chosen]
+            print(f"  Limiting dataset to {max_samples} timesteps "
+                  f"(from {len(self.timesteps)} total, seed={sample_seed})")
+
         self.img_cache_dir = img_cache_dir
         os.makedirs(img_cache_dir, exist_ok=True)
-
-        self.detector = YOLODetector(yolo_model_path, device=device)
-        self.cache_path = cache_path
-        self._detection_cache: Dict[str, Dict[str, List[dict]]] = {}
-
-        if cache_path and os.path.exists(cache_path):
-            self._load_cache(cache_path)
-
     # ── JSON helpers ────────────────────────────────────────────
 
     @staticmethod
