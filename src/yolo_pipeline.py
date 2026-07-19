@@ -142,7 +142,7 @@ def run_pipeline(
         img_cache_dir=img_cache_dir,
         yolo_model_path=yolo_model,
         cache_path=cache_path,
-        max_samples=1000,
+        max_samples=10000,
 
     )
     heartbeat("Dataset loaded, computing summary stats ...")
