@@ -1,0 +1,10 @@
+,Phase 0,Phase 1,Phase 2,Phase 3
+Phase 0,0.9941060903732809,0.0,0.005893909626719057,0.0
+Phase 1,0.0011441647597254005,0.9988558352402745,0.0,0.0
+Phase 2,0.0,0.0,1.0,0.0
+Phase 3,0.0,0.0,0.0,1.0
+git reset --soft HEAD~1
+fatal: ambiguous argument 'HEAD~1': unknown revision or path not in the working tree.
+Use '--' to separate paths from revisions, like this:
+'git <command> [<revision>...] -- [<file>...]'
+sjain@blitz:/run/media/sjain/volume_d/bda$ 

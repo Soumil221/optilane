@@ -1,0 +1,9 @@
+numpy>=1.21.0
+scikit-learn>=1.0.0
+opencv-python>=4.5.0
+matplotlib>=3.4.0
+xgboost>=1.5.0
+torch>=2.0.0
+requests>=2.25.0
+jupyter>=1.0.0
+ultralytics>=8.0.0
